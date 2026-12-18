@@ -1,0 +1,205 @@
+#pragma kernel Tune
+#pragma kernel Fly
+
+struct Bird {float4 pose; float4 motion;};
+StructuredBuffer<Bird> _Previous;
+RWStructuredBuffer<Bird> _Next;
+RWStructuredBuffer<float4> _Field;
+RWStructuredBuffer<float2> _Facing; // yaw and pitch, in radians
+float4 _Keys[128]; // sustained energy and transient attack
+float4 _Strikes[128]; // seconds since attack, velocity, source MIDI pitch, new attack
+float _LessonClearing;
+float _TimeNow, _Dt, _Bass, _Treble, _Travel;
+int _Reset, _Root, _Shape, _Chord, _Frame, _BassClass, _Count, _Resolution;
+
+float noise(uint seed){
+    seed^=seed>>16; seed*=0x7feb352du; seed^=seed>>15; seed*=0x846ca68bu; seed^=seed>>16;
+    return float(seed & 65535u)/65535.;
+}
+
+// One invocation per listening MIDI pitch. The ordered pair selects both a
+// musical interval and its own current direction, including octave/register.
+[numthreads(64,1,1)]
+void Tune(uint3 id:SV_DispatchThreadID){
+    uint listener=id.x;
+    float3 field=0; float power=0;
+    for(uint source=0;source<128;source++){
+        float2 env=_Keys[source].xy;
+        if(env.x+env.y<.008)continue;
+        uint steps=(source+132-listener)%12;
+        uint interval=min(steps,12-steps);
+        uint pair=listener*128+source;
+        float angle=6.283185*noise(pair+13);
+        float polarity=interval==1||interval==6 ? -1 : interval==5||interval==0 ? 1 : .38;
+        float3 axis=float3(cos(angle),noise(pair+8191)-.5,sin(angle));
+        float role=((int(source)%12)==_Root && _Shape!=0)?1.5:1;
+        field+=role*(env.x+.8*env.y)*float3(polarity*(.65+.6*noise(pair+223)),axis.y+axis.x,axis.z);
+        power+=env.x+env.y;
+    }
+    _Field[listener]=float4(field/max(1.,sqrt(power)),min(power,4.));
+}
+
+[numthreads(64,1,1)]
+void Fly(uint3 id:SV_DispatchThreadID){
+    uint i=id.x;
+    uint key=i%88;
+    uint pitch=21+key;
+    uint pc=pitch%12;
+    // Five birds of the same pitch start in the same part of each formation.
+    // The final school for a key may have fewer members.
+    uint copy=i/88u;
+    uint firstCopy=copy-copy%5u;
+    uint school=firstCopy*88u+key;
+    uint schoolSize=min(5u,1u+(uint(_Count)-1u-key)/88u-firstCopy);
+    float u=noise(i+761);
+    float a=6.283185*(noise(school+761)+(u-.5)*.045);
+    float layer=saturate(noise(school+47)+(noise(i+47)-.5)*.17);
+    float3 idle=float3(cos(a)*(1.3+2.8*layer),.25+1.45*sin(2*a+layer),sin(a)*(1+layer));
+    Bird b;
+    if(_Reset!=0){b.pose=float4(idle,.2);b.motion=float4(0,.02,0,u);}
+    else b=_Previous[i];
+    float3 p=b.pose.xyz,v=b.motion.xyz;
+    float4 field=_Field[pitch];
+    float held=_Keys[pitch].x;
+    float family=0;
+    for(uint n=pc;n<128;n+=12)family=max(family,_Keys[n].x);
+    float t=_TimeNow;
+    int degree=(int(pc)-_Root+12)%12;
+    bool member=(_Chord & (1<<pc))!=0;
+    float radius=(_Shape==0?1.:member?(degree==0?.8:1.):.57);
+    float winding=a+t*.34+_Root*.524;
+    float3 form=idle;
+    float h=2*layer-1;
+    switch(_Shape){
+        case 1: form=float3(2.4*cos(winding),.48*cos(5*winding)+h*.22,1.15*sin(winding));break;
+        case 2: winding=t*.65+h*3.8+(i%2)*3.14159;form=float3(1.6*cos(winding),h*1.45,1.05*sin(winding));break;
+        case 3: form=float3(2.6*cos(winding),.68*sin(winding*2+t)+h*.25,sin(winding));break;
+        case 4: winding=(i%8)*.7854+t*.26;form=float3(cos(winding)*2.8*layer,sin(winding)*1.55*layer,h*.6);break;
+        case 5: form=float3(2.45*cos(winding),sin(winding)*(i%2==0?.94:-.94),1.15*sin(winding));break;
+    }
+    float3 radial=normalize(p+float3(.002,.003,.001));
+    float3 tangent=cross(float3(0,1,0),radial);
+    float3 acceleration=(radius*form-p)*2.1-v*1.6;
+    float fieldGain=_Shape!=0 && !member?.28:.72;
+    acceleration+=(-radial*field.x+tangent*field.y+float3(0,field.z,0))*fieldGain;
+    acceleration+=radial*_Bass*.95+float3(0,_Treble*.5,0);
+    if(_Shape!=0 && int(pc)==_BassClass)acceleration.y-=.45;
+    // Common tones linger in luminous clusters. Moving voices draw staggered arcs
+    // across the same pitch map, with a taller arch for a wider melodic leap.
+    float light=0;
+    int dest=int(_Keys[pitch].z)-1;
+    if(_Travel<1 && (dest>=0 || _Keys[pitch].w>.5)){
+        float window=saturate(_Travel*12)*saturate((1-_Travel)*4);
+        float3 from=float3((int(pitch)-60)*.072,.25+layer*.24,.32*sin(a));
+        if(dest==int(pitch)){
+            acceleration=lerp(acceleration,-v*9,window);
+            light=.22*window;
+        }else if(dest>=0){
+            float travel=smoothstep(0,1,saturate(_Travel*1.45-layer*.40));
+            float steps=dest-int(pitch);
+            float3 path=from+float3(steps*.072*travel,
+                sin(3.14159*travel)*(.36+min(abs(steps)*.08,1.3)),.45*sin(travel*3.14159));
+            acceleration=lerp(acceleration,(path-p)*10-v*3,window);
+            light=window;
+        }else{
+            float bloom=smoothstep(.25,.65,_Travel)*window;
+            acceleration+=radial*bloom*2.8;
+            light=bloom;
+        }
+    }
+    // A seventh rubs against the root on a tilted path. A ninth occupies
+    // a higher satellite orbit only when the chord actually has a third.
+    bool third=(_Chord & ((1<<((_Root+3)%12))|(1<<((_Root+4)%12))))!=0;
+    if(member && third && _Shape!=0){
+        if(degree==10 || degree==11){
+            float beat=sin(t*(degree==11?5.:3.)+winding*2);
+            acceleration+=float3(tangent.x,beat,tangent.z)*1.15;
+            light+=.16*(1+beat);
+        }
+        if(degree==2){
+            float3 orbit=float3(2.85*cos(winding),1.4+.28*sin(winding*2),1.2*sin(winding));
+            acceleration+=1.8*(orbit-p);
+            light+=.23;
+        }
+    }
+    if(_Travel<1 && _Resolution!=0){
+        if(_Resolution==1){
+            // A moving shell lights the inner flock first and the outskirts last.
+            float shell=saturate(1-4*abs(length(p)-4.3*_Travel))*sin(3.14159*_Travel);
+            acceleration+=radial*shell*4;
+            light+=shell;
+        }else{
+            // The two suspended strands unwind and settle around the new third.
+            float release=sin(3.14159*_Travel);
+            acceleration+=tangent*release*(i%2==0?1.7:-1.7);
+            if(member && (degree==3 || degree==4))light+=release;
+        }
+    }
+    // Four regular flockmates carry a turn through the school. Eight rotating
+    // contacts keep different schools apart at the same twelve reads per bird.
+    if(_Reset==0)for(uint j=0;j<12;j++){
+        uint k=j<4 ? key+88u*(firstCopy+(copy-firstCopy+j+1u)%schoolSize)
+                   : (i*37u+j*79u+uint(_Frame)*17u)%uint(_Count);
+        Bird other=_Previous[k];
+        float3 delta=other.pose.xyz-p;
+        float d2=dot(delta,delta);
+        if(d2<.00001||d2>.64)continue;
+        float3 dir=delta*rsqrt(d2);
+        if(d2<.025)acceleration-=dir*.9;
+        else if((21+k%88)%12==pc)acceleration+=(other.motion.xyz-v)*.55+dir*.22;
+    }
+    // A played pitch launches its own coloured school in one direction. The
+    // exact octave leads; its octave relatives follow in a widening ribbon.
+    float4 strike=_Strikes[pitch];
+    bool exact=pitch==uint(strike.z);
+    float delay=exact?0:.055+.10*u;
+    float age=(strike.x-delay)/.55;
+    float wake=1-saturate(age);
+    wake*=wake;
+    if(age>=0 && wake>0 && strike.y>0){
+        float angle=pc*2.39996;
+        float registerHeight=clamp((strike.z-60)/24.,-1.,1.);
+        float3 flight=normalize(float3(cos(angle),.45+registerHeight*.9,sin(angle)*.7));
+        float gain=(.22+.78*strike.y)*(exact?1.:.65);
+        float3 wing=normalize(cross(flight,float3(0,1,0)));
+        float3 sweep=flight+wing*(.35*sin(a+age*6.28));
+        if(exact)v+=sweep*strike.w*gain*2.8;
+        acceleration+=sweep*wake*gain*6.;
+        light+=wake*gain;
+        b.pose.w=max(b.pose.w,wake*gain);
+    }
+    // Part the flock above and below the caption, tapering toward its ends.
+    if(_LessonClearing>0){
+        float across=1-smoothstep(1.35,2.35,abs(p.x));
+        float around=1-smoothstep(.28,.82,abs(p.y));
+        float side=p.y>=0 ? 1 : -1;
+        acceleration.y+=side*across*around*_LessonClearing*13.;
+    }
+    v+=acceleration*_Dt;
+    v*=min(1.,3.8/max(.001,length(v)));
+    // Tiny neighbour corrections at rest have no reliable direction. Maintain
+    // the body's heading there, and keep its yaw through vertical flight.
+    float2 facing;
+    if(_Reset!=0)facing=float2(-a,0);
+    else facing=_Facing[i];
+    float speed=length(v);
+    if(speed>.12){
+        float horizontal=length(v.xz);
+        float maxTurn=radians(150.)*_Dt*saturate((speed-.12)/.33);
+        float follow=min(1.,8.*_Dt);
+        float yawLimit=maxTurn*saturate((horizontal/speed-.06)/.17);
+        if(yawLimit>0){
+            float delta=atan2(v.x,v.z)-facing.x;
+            delta-=6.2831853*floor((delta+3.14159265)/6.2831853);
+            facing.x+=clamp(follow*delta,-yawLimit,yawLimit);
+            facing.x-=6.2831853*floor((facing.x+3.14159265)/6.2831853);
+        }
+        float pitch=atan2(v.y,horizontal);
+        facing.y+=clamp(follow*(pitch-facing.y),-maxTurn,maxTurn);
+    }
+    _Facing[i]=facing;
+    float background=_Shape!=0 && !member?.025:.11+.07*field.w;
+    b.pose=float4(p+v*_Dt,lerp(b.pose.w,saturate(background+.52*family+.42*held+light),min(1.,_Dt*8)));
+    b.motion=float4(v,u);
+    _Next[i]=b;
+}

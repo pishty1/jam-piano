@@ -1,0 +1,11 @@
+KeyNet by Matheus Fillipe is distributed under the Apache License 2.0.
+Model and input/output contract
+https://huggingface.co/mattf/pianoCV/tree/7e7dd57b1a2f77d5f4e29a9e244f7911e9022986
+Upstream inference and geometry code
+https://github.com/matheusfillipe/pianoCV/tree/b7a75edb399e3083c75b00dccf73c03dea4f5853
+The model is bundled unchanged as KeyNetModel.bytes.
+
+ONNX Runtime 1.23.2 by Microsoft Corporation is distributed under the MIT license.
+https://onnxruntime.ai/
+The Android library comes from the official com.microsoft.onnxruntime:onnxruntime-android package on Maven Central.
+The Apple Silicon library comes from the official Microsoft.ML.OnnxRuntime package on NuGet. Its install name was changed for local loading and the modified binary is ad-hoc signed.

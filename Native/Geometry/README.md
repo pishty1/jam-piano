@@ -1,0 +1,37 @@
+# Black-key contour registration
+
+The plug-in refines a controller-seeded keyboard placement from a calibrated camera exposure. The C ABI is in `geometry.h`. The Apple Silicon editor and Quest arm64 use the same detector and solver.
+
+## Build and test
+
+The detector consumes raw RGBA camera frames. Its OpenCV build disables the TIFF codec on both Android and macOS.
+
+On macOS with Xcode command line tools and Unity 6000.3.28f1's Android module, run `Native/Geometry/build.sh` from the project. It downloads the unmodified [OpenCV 4.12.0 source release](https://github.com/opencv/opencv/releases/tag/4.12.0), checks the archive SHA-256, builds static OpenCV core, imgproc and calib3d with their flann/features2d dependencies, links both plugins, regenerates redistribution notices under StreamingAssets, then runs the C++ regression on macOS. The Android build targets API 29, uses static libc++, and supports 16 KiB ELF pages. `JAM_GEOMETRY_CACHE` locates intermediate files. `UNITY_ANDROID_PLAYER`, `ANDROID_NDK_ROOT`, `CMAKE`, `NINJA` and `JAM_BUILD_JOBS` can override the paths or parallelism.
+
+With the cache populated, `link.sh mac`, `link.sh android` and `check.sh` can be run individually. The regression renders an opaque keyboard with and without a visible rear edge, perturbs its supplied pose, and compares the result with known geometry from the input and a separate oblique camera. It also checks wrong-index, sparse and blank observations. For the saved Quest camera photos, follow the usage text in `Tests/quest_camera_benchmark.py`. These photos have image-space annotations only.
+
+## Coordinate conventions and ABI
+
+RGBA input uses contiguous bottom-up rows. All reported image coordinates and lens intrinsics use a top-left pixel origin. `intrinsics4` is fx, fy, cx, cy. Poses are 12 floats, row-major 3×4 rigid board-to-camera matrices. Camera axes are right, down, forward. Board axes are treble, rear, up, in metres. The input is assumed to be rectilinear. The board model has one elevated quadrilateral per black key in ascending MIDI order, with corners low nose, high nose, high rear, low rear.
+
+- `jam_geometry_detect` takes projected nominal image quads and returns a 2D match count, zero on insufficient evidence, or −1 on an invalid call. It works without a metric camera or pose.
+- `jam_geometry_fit` and `jam_geometry_fit_lines` return 1 when a pose passes, 0 on rejection, or −1 on invalid input or native error. A rejected valid trial leaves its output pose at the supplied seed. The solver reports image observations on valid trials even when full pose refinement fails.
+- The extra output of `jam_geometry_fit_lines` is contiguous [key, four roles, ten floats]. Roles are nose, low shaft, high shaft, rear. Each row contains unit image normal nx, ny, line constant c for nx·x + ny·y = c, two corresponding three-dimensional model positions XYZ, and confidence. A zero confidence means absent. The points can lie on the raised top or on the white-height foot depending on visibility. Shaft samples constrain motion perpendicular to their image line.
+- `jam_geometry_compare` detects contours once using the seed pose and scores both frozen poses against exactly those measured lines. It does not optimize. The caller supplies a truly independent camera position for validation. It returns 1 when a pattern with sufficient physical span is readable, zero on insufficient evidence, or −1 on invalid input.
+- `observed` contains [key, four corners, x/y/confidence]. Nose coordinates are ends of a directly measured silhouette transition. Rear points are reported only when a contrast transition can actually be read. The sidewall can bend between the shaft and foot. A 2D outline does not establish that the corresponding corner lies on the top plane.
+
+The twelve statistics are candidate count, matched keys, training keys, reserved keys, seed RMS pixels, result RMS pixels, robust training RMS pixels, scaled Jacobian smallest/largest singular ratio, observed x span in metres, observed rear pairs, rotation change in degrees, and rejection reason. Fit errors refer to reserved whole keys from this exposure. Compare errors refer to all current matched lines. Reason 1 means unusable seed projection, 2 insufficient grouped keys, 3 poor coverage of the expected visible keys, 4 insufficient physical span, 5 insufficient residual support, 6 rank deficiency, 7 excessive pose motion, 8 poor held-out fit, and 9 native error.
+
+## Measurement and limitations
+
+The seed rectifies the area to inspect. RGB contrast produces connected shaft candidates. Robust straight lines fit the two dark-to-light shaft boundaries. A second contrast measurement finds the ends of the physical toe, including the bend of an oblique black sidewall. A monotonic assignment gives each detected shaft and model key at most one match. The pose solver checks the short/long spacings of the 2–3 black-key pattern. Classical PnP RANSAC and LM use measured corners with depth extent when available. Damped robust point-to-line LM also works from observed nose and shaft lines when the rear is obscured. It checks rank, motion bounds and reprojection on whole keys withheld from fitting.
+
+A repeating octave still requires the controller seed to identify the correct register. Insufficient contrast, a tight crop, hands and an unrecognizable group can leave keys unresolved. The model assumes a flat white-key plane and a nominal 2.34 mm front-foot extension for a 13 mm black-key lift. The angular held-out checks assess pose stability without measuring the actual key dimensions of a particular piano.
+
+## White playing-surface lines
+
+`jam_geometry_white` accepts the same bottom-up RGBA frame, its width and height, an array of predicted 2D feature rows and a count. All geometry uses top-left pixel coordinates. Each ten-float row supplies `ax, ay, bx, by, pitchDx, pitchDy, positiveDx, positiveDy, kind, slot`. For a seam (kind 0), A is at the front of the white key and B is toward the rear before the first black notch. Positive points toward higher pitch. For an upper lip (kind 1), A and B are its lower- and higher-pitch front corners. Positive points into the playing surface. The pitch vector always points approximately one white key toward the treble end. Slot numbers are consecutive white-key positions or seam boundaries. Supply the adjacent seam rows in the same call as their lips.
+
+Each output row contains eight floats `nx, ny, c, x0, y0, x1, y1, confidence`. The measured line has unit normal oriented toward positive, with equation `nx*x + ny*y = c`. The endpoints lie at the first and last supporting image stations. Zero confidence indicates an unreadable feature. The return value is the number of accepted lines, or −1 for an invalid request.
+
+The extractor searches a fraction of one projected pitch. It fits a line to independent cross-sections and requires support across the feature length. Internal seams require a narrow trough between two compatible white surfaces. An upper lip requires the white top's directed contrast and an adjacent measured seam that remains visible up to the upper edge. The far casing, occluding objects, dark broad stripes, conflicting parallel contours, duplicate slots and clipped features can leave lines unreported. Absolute note numbering relies on the caller's prior board registration and black-key context. Run `check.sh` for the native positive and negative fixtures. The recorded-photo image-space checks are in `Tests/quest_white_geometry_benchmark.py`.

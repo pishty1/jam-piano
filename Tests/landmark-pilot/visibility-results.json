@@ -1,0 +1,83 @@
+{
+  "visibility_threshold": 0.9525365203037558,
+  "visible": {
+    "accepted": 31,
+    "tested": 64
+  },
+  "covered": {
+    "accepted": 1,
+    "tested": 64
+  },
+  "background": {
+    "accepted": 0,
+    "tested": 64
+  },
+  "original": {
+    "outside": 86,
+    "near_border": 7,
+    "considered": 43,
+    "accepted": 15,
+    "hidden_accepted": 0,
+    "updates": 1,
+    "updates_before_outage": null,
+    "updates_after_outage": 0,
+    "peak_hidden_displacement_mm": 0.0,
+    "held_out_errors_px": [
+      2.9,
+      1.87,
+      1.92,
+      3.38
+    ]
+  },
+  "early": {
+    "outside": 86,
+    "near_border": 7,
+    "considered": 43,
+    "accepted": 9,
+    "hidden_accepted": 0,
+    "updates": 0,
+    "updates_before_outage": 0,
+    "updates_after_outage": 0,
+    "peak_hidden_displacement_mm": 0.0,
+    "held_out_errors_px": [
+      11.25,
+      21.85,
+      17.69,
+      4.93
+    ]
+  },
+  "after_fit_single": {
+    "outside": 110,
+    "near_border": 7,
+    "considered": 67,
+    "accepted": 22,
+    "hidden_accepted": 1,
+    "updates": 7,
+    "updates_before_outage": 1,
+    "updates_after_outage": 5,
+    "peak_hidden_displacement_mm": 0.799,
+    "held_out_errors_px": [
+      2.79,
+      0.65,
+      0.99,
+      2.98
+    ]
+  },
+  "after_fit": {
+    "outside": 110,
+    "near_border": 7,
+    "considered": 67,
+    "accepted": 21,
+    "hidden_accepted": 0,
+    "updates": 4,
+    "updates_before_outage": 1,
+    "updates_after_outage": 3,
+    "peak_hidden_displacement_mm": 0.0,
+    "held_out_errors_px": [
+      2.35,
+      2.09,
+      1.58,
+      3.31
+    ]
+  }
+}

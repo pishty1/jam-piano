@@ -1,0 +1,7 @@
+_jam_geometry_detect
+_jam_geometry_fit
+_jam_geometry_fit_lines
+_jam_geometry_compare
+_jam_geometry_white
+_jam_edge_preview_rgba
+_jam_canny_seams

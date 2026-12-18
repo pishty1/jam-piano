@@ -1,0 +1,45 @@
+{
+  "unlabeled_crops": 256,
+  "saved_seed_px": [
+    11.25,
+    21.85,
+    17.69,
+    4.93
+  ],
+  "supervised_px": [
+    1.0,
+    2.24,
+    1.0,
+    2.0
+  ],
+  "supervised_twin_px": [
+    1.01,
+    0.68,
+    3.71,
+    2.77
+  ],
+  "distilled_px": [
+    1.0,
+    2.24,
+    3.0,
+    2.0
+  ],
+  "distilled_twin_px": [
+    0.74,
+    1.64,
+    1.67,
+    2.38
+  ],
+  "supervised_max_step_px": 18.51,
+  "distilled_max_step_px": 7.12,
+  "quest_cpu_ms": {
+    "supervised": {
+      "median": 0.912083,
+      "p95": 1.00286
+    },
+    "distilled": {
+      "median": 0.791823,
+      "p95": 0.847813
+    }
+  }
+}

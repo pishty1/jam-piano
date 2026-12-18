@@ -1,0 +1,43 @@
+# Antonín Dvořák, Symphony No. 9, Op. 95. Opening English horn theme of the Largo.
+# Melody checked against the 1900 Schirmer piano score, transcribed by Oscar C. Posa.
+# https://urresearch.rochester.edu/institutionalPublicationPublicView.action?institutionalItemVersionId=11650
+# Jam arrangement in C major with doubled note values and one bass note per bar.
+# 384 ticks per quarter. Each row gives start, duration, hand (1 left, 0 right), and MIDI pitch.
+# Bar 1
+0 1536 1 48
+0 576 0 64
+576 192 0 67
+768 768 0 67
+# Bar 2
+1536 1536 1 48
+1536 576 0 64
+2112 192 0 62
+2304 768 0 60
+# Bar 3
+3072 1536 1 55
+3072 576 0 62
+3648 192 0 64
+3840 576 0 67
+4416 192 0 64
+# Bar 4
+4608 1536 1 55
+4608 1536 0 62
+# Bar 5
+6144 1536 1 48
+6144 576 0 64
+6720 192 0 67
+6912 768 0 67
+# Bar 6
+7680 1536 1 48
+7680 576 0 64
+8256 192 0 62
+8448 768 0 60
+# Bar 7
+9216 1536 1 55
+9216 384 0 62
+9600 384 0 64
+9984 576 0 62
+10560 192 0 60
+# Bar 8
+10752 1536 1 48
+10752 1536 0 60

@@ -1,0 +1,42 @@
+Library/
+Temp/
+Obj/
+Logs/
+UserSettings/
+Build/
+*.csproj
+*.sln
+.utmp/
+Captures/
+
+!bridge/windows/JamPianoWindows.csproj
+bridge/windows/bin/
+bridge/windows/obj/
+!Tests/windows/CompanionCheck.csproj
+Tests/windows/bin/
+Tests/windows/obj/
+
+# Local files and generated output
+.DS_Store
+__pycache__/
+*.pyc
+*.apk
+*.aab
+.env
+.env.*
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.pem
+*.key
+*.gpg
+/Signing.local.md
+/Tools/build-quest-release.sh
+/Tests/landmark-pilot/held-out-corners.png
+
+# Only the README banner belongs in the source repository.
+/Store Listing/*
+!/Store Listing/Artwork/
+/Store Listing/Artwork/*
+!/Store Listing/Artwork/Hero.png
